@@ -40,7 +40,7 @@ class DatabaseConfig:
         errors = []
         
         if not cls.SECRET_KEY or cls.SECRET_KEY == "dev-key-change-in-production":
-            if not cls.DEBUG:  # Only error in production
+            if os.getenv("FLASK_DEBUG", "").lower() not in ("1", "true"):  # Only error in production
                 errors.append("SECRET_KEY must be set to a secure value in production")
         
         if cls.DATABASE_URI.startswith("postgresql://"):

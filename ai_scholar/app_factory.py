@@ -74,6 +74,9 @@ class ApplicationFactory:
         # Initialize database
         from .models import db
         db.init_app(app)
+
+        from .extensions import limiter
+        limiter.init_app(app)
         
         # Initialize login manager
         from flask_login import LoginManager

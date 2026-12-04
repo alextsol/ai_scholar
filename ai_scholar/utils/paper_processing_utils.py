@@ -146,7 +146,7 @@ class PaperProcessingUtils:
                     import math
                     citation_score = min(math.log10(cite_count + 1) / 3.0, 1.0)
                     score += citation_score * 0.2
-                except:
+                except (ValueError, TypeError):
                     pass
             
             paper['_fast_rank_score'] = score
@@ -242,7 +242,7 @@ class PaperProcessingUtils:
                     score += 0.2
                 elif cite_count > 10:
                     score += 0.1
-            except:
+            except (ValueError, TypeError):
                 pass
         
         year = paper.get('year')
@@ -252,7 +252,7 @@ class PaperProcessingUtils:
                 current_year = 2025
                 if current_year - pub_year <= 10:
                     score += 0.1
-            except:
+            except (ValueError, TypeError):
                 pass
         
         return min(score, 1.0)

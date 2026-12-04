@@ -11,4 +11,5 @@ google-genai>=1.28.0
 numpy==2.2.4
 python-dotenv==1.1.0
 Requests==2.32.3
+Flask-Limiter==4.1.1
 tenacity==8.3.0

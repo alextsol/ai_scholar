@@ -116,7 +116,7 @@ class PaperRankingService:
                             citation_bonus = 0.1
                         elif cite_count > 5:
                             citation_bonus = 0.05
-                except:
+                except (ValueError, TypeError):
                     pass
             
             venue_bonus = 0.0
@@ -232,7 +232,7 @@ class PaperRankingService:
                     explanation_parts.append("with sustained influence")
                 else:
                     explanation_parts.append("with lasting academic impact")
-            except:
+            except (ValueError, TypeError):
                 pass
         
         if len(explanation_parts) >= 3:
@@ -358,7 +358,7 @@ class PaperRankingService:
             try:
                 cite_count = int(citations)
                 ranking_insights.append(f"with {cite_count} citations demonstrating immediate impact")
-            except:
+            except (ValueError, TypeError):
                 ranking_insights.append("with notable citation impact")
         
         if venue_bonus > 0.1:
