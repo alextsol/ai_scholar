@@ -90,12 +90,13 @@ CONTACT_EMAIL, SECRET_KEY (set a real one for production).
 
 8. KNOWN ISSUES / TODO
 ----------------------
-- Semantic Scholar key returns 403 (may need time to activate).
-- Gemini keys 1 and 2 are invalid; free OpenRouter models are slow/rate-limited.
-- Not done yet: rate limiting on search endpoints, pinned requirements.txt,
-  root markdown cleanup, CI workflow, replacing remaining bare except blocks,
-  database_config.validate() bug (undefined cls.DEBUG).
-- API keys were shared in chat: rotate them.
+- Semantic Scholar: new s2k- key works (1 request/second limit).
+- Gemini keys 1 and 2 are invalid (key 3 works). Free OpenRouter models are the backup.
+- arXiv returns nothing from PythonAnywhere (likely IP throttling); other sources cover it.
+- Not done: CI workflow; real-browser visual check; SMTP settings for password reset email.
+- Done since this list was written: rate limiting, pinned requirements, markdown cleanup,
+  bare excepts, database_config.validate().
+- API keys were shared in chat: rotate them, and change the admin password.
 
 
 RESTRUCTURE (providers/services)
@@ -108,4 +109,16 @@ RESTRUCTURE (providers/services)
 - Password reset by email (SMTP_*), admin stats page (ADMIN_USERNAMES)
 - Source/AI-fallback notices on search; RATELIMIT_STORAGE_URI; minimum password length 8
 - Cleanup: duplicate code removed, notes moved to docs/, README rewritten
+- Tests: 43 passing (exporters, library, CSRF, password reset, admin access).
+
+== Deployment (PythonAnywhere, free tier) ==
+- Live at https://alextt1.pythonanywhere.com (Python 3.11 virtualenv, WSGI imports wsgi.app).
+- wsgi.py loads .env explicitly; server .env has FLASK_DEBUG=false, a generated SECRET_KEY, ADMIN_USERNAMES=admin.
+- requirements.txt slimmed to fit the 512 MB quota: removed unused pandas, numpy, arxiv, tabulate,
+  tenacity and the Google SDKs; Werkzeug pinned to 2.3.6 for Flask 2.2.5.
+- Gemini now called over REST (providers/ai/gemini_provider.py), no SDK.
+- AI order: Gemini keys first, then two free OpenRouter backups:
+  baidu/ernie-5.5-flash-preview:free and ~recursive/flint-latest:free (override with OPENROUTER_MODELS).
+- Live-tested: login, all five search sources (arXiv empty), aggregate+AI search, save/export/library, admin, history.
+- Free tier: press "Run until 3 months from today" on the Web tab before 2027-01-04.
 
