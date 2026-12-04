@@ -1,7 +1,6 @@
 from typing import List, Dict, Any
 from datetime import datetime
 from ..enums.search_modes import RankingMode
-from ..config.settings import Settings
 import logging
 
 logger = logging.getLogger(__name__)
@@ -189,7 +188,7 @@ class PaperRankingService:
             if author_count > 5:
                 author_insight = f"collaborative work with {author_count} researchers"
             elif author_count > 2:
-                author_insight = f"multi-author collaboration"
+                author_insight = "multi-author collaboration"
         
         method_insights = []
         if abstract:

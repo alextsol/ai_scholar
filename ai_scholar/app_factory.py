@@ -4,7 +4,7 @@ Handles initialization of all components in the correct order
 """
 
 from flask import Flask
-from typing import Optional, Dict, Any
+from typing import Optional, Any
 from .services.service_factory import service_factory
 from .controllers import controller_registry
 from .providers import provider_registry
@@ -117,8 +117,6 @@ class ApplicationFactory:
             paper_service=paper_service,
             ai_service=ai_service
         )
-        
-        controllers = list(controller_registry.get_all_controllers().keys())
         
         # Register auth blueprint (still needed for user authentication)
         try:

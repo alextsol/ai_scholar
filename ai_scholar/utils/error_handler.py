@@ -1,5 +1,5 @@
 import logging
-from typing import Tuple, Dict, Any, Optional
+from typing import Tuple, Dict, Any
 from flask import jsonify
 import requests
 

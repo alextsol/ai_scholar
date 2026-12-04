@@ -30,8 +30,8 @@ class WebController:
         if current_user.is_authenticated:
             try:
                 recent_searches = current_user.get_recent_searches(limit=10)
-            except Exception as e:
-                pass
+            except Exception:
+                logger.exception("Could not load recent searches")
         
         query_param = request.args.get('query', '').strip()
         backend_param = request.args.get('backend', 'crossref')
@@ -181,8 +181,8 @@ class WebController:
         if current_user.is_authenticated:
             try:
                 recent_searches = current_user.get_recent_searches(limit=10)
-            except Exception as e:
-                pass
+            except Exception:
+                logger.exception("Could not load recent searches")
         
         # Get URL parameters for pre-filling form (e.g., from repeat search)
         query_param = request.args.get('query', '')

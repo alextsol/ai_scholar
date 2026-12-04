@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, current_app
+from flask import Blueprint, render_template, request, redirect, url_for, flash, current_app
 from flask_login import login_user, logout_user, login_required, current_user
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from ..models import db, User
@@ -58,8 +58,9 @@ def register():
             db.session.commit()
             flash('Registration successful! Please log in.', 'success')
             return redirect(url_for('auth.login'))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
+            current_app.logger.exception('Registration failed')
             flash('Registration failed. Please try again.', 'error')
     
     return render_template('auth/register.html', form=form)
@@ -135,7 +136,8 @@ def profile():
     try:
         searches = current_user.searches[:20]
         searches.sort(key=lambda x: x.created_at, reverse=True)
-    except Exception as e:
+    except Exception:
+        current_app.logger.exception('Could not load profile searches')
         searches = []
     
     return render_template('auth/profile.html', searches=searches)

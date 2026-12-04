@@ -1,7 +1,7 @@
 """
 Custom exceptions for AI Scholar application with user-friendly error messages
 """
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 import time
 
 class AIScholarError(Exception):
@@ -140,13 +140,13 @@ class TimeoutError(AIScholarError):
         self.service = service
         self.timeout_seconds = timeout_seconds
         
-        default_message = message or f"Request timed out"
+        default_message = message or "Request timed out"
         if service:
             default_message += f" for {service}"
         if timeout_seconds:
             default_message += f" after {timeout_seconds}s"
             
-        user_message = f"Request timed out. The service may be slow or unavailable. Please try again."
+        user_message = "Request timed out. The service may be slow or unavailable. Please try again."
         
         super().__init__(default_message, user_message, "TIMEOUT_ERROR")
 
