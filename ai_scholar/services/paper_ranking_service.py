@@ -10,6 +10,15 @@ class PaperRankingService:
     CURRENT_YEAR = datetime.now().year
     CITATION_NA_VALUE = 'N/A'
     UNKNOWN_YEAR_VALUE = 'Unknown year'
+
+    @staticmethod
+    def rank_without_ai(papers: List[Dict[str, Any]], ranking_mode: str, limit: int) -> List[Dict[str, Any]]:
+        """Rank by citations or year; any other mode keeps the given order."""
+        if ranking_mode == RankingMode.CITATIONS.value:
+            return PaperRankingService.rank_by_citations(papers, limit)
+        if ranking_mode == RankingMode.YEAR.value:
+            return PaperRankingService.rank_by_year(papers, limit)
+        return papers[:limit]
     
     @staticmethod
     def rank_by_citations(papers: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:

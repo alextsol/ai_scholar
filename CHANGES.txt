@@ -1,0 +1,104 @@
+AI SCHOLAR - CHANGE LOG
+=======================
+Commits: 39867af (refactor), 177aea5 (performance / free models)
+Tests: 31 passing (python -m pytest tests -q)
+
+
+1. CLEANUP / REMOVED
+--------------------
+- Deleted dead or shadowed modules:
+  ai_scholar/ai_bridge.py, ai_scholar/ai_models.py, ai_scholar/models.py (shadowed by models/ package),
+  ai_scholar/config.py (shadowed by config/ package), ai_scholar/controllers/admin_controller.py,
+  templates/history_clean.html, utils/utils.py
+- Moved: root config.py -> ai_scholar/config/flask_config.py
+- Moved: test_arxiv.py, test_crossref.py -> scripts/check_arxiv.py, scripts/check_crossref.py
+- Removed duplicate import in controllers/__init__.py
+
+
+2. PAPER SERVICE (ai_scholar/services/paper_service.py)
+-------------------------------------------------------
+- Cut from ~1366 lines to ~250; removed duplicated/dead methods.
+- Search providers now run in PARALLEL (ThreadPoolExecutor).
+- New _rank() method; falls back to citation ranking if AI fails.
+- Provider-limit optimisation no longer crashes with zero providers.
+- Added 30-minute result cache (TTLCache, SEARCH_CACHE_TTL_SECONDS in settings).
+  Empty results and AI fallbacks are not cached.
+- Fixed ranking-mode string "ai_ranking" -> RankingMode.AI.value.
+- paper_ranking_service: CURRENT_YEAR computed from the clock, not hard-coded.
+- Better de-duplication (utils/paper_processing_utils.py): matches by DOI and by
+  normalised title (ignores case/punctuation); merged duplicates keep the higher
+  citation count and fill missing abstract/DOI/URL.
+
+
+3. AI LAYER
+-----------
+- New providers/ai/ranking_mixin.py: one shared implementation of prompt building,
+  JSON parsing and title matching (replaces ~150 lines of duplicated fallback code).
+- New providers/ai/failover_provider.py: tries each provider in order, skips
+  unavailable ones, 60s total time budget.
+- OpenRouter provider rewritten: raises on 429/errors, (10s, 30s) timeout, short
+  cooldown (120s) after any failure, provider name = openrouter:<model>.
+- Gemini provider rewritten to use the mixin; re-selects its API key before each
+  call; any failure pauses that key (cooldown) instead of retrying every search;
+  model changed to models/gemini-3.5-flash-lite (2.5-flash-lite was retired).
+- Dead model openrouter/horizon-alpha removed.
+- Order: Gemini keys first (fast), then free OpenRouter models:
+  google/gemma-4-31b-it:free, openrouter/free, google/gemma-4-26b-a4b-it:free,
+  baidu/ernie-5.5-flash-preview:free, nvidia/nemotron-3-ultra-550b-a55b:free,
+  recursive/flint-v1.1:free, particle-ai/particle-1:free,
+  nvidia/nemotron-3.5-super-vl:free. Override with OPENROUTER_MODELS (comma list).
+- Only free models are used.
+- Result: AI-ranked search 68s -> 6s cold, 0s when cached.
+
+
+4. SEARCH SOURCES
+-----------------
+- Provider registry now reads API keys from config (CORE_API_KEY was never passed
+  before). Added SEMANTIC_SCHOLAR_API_KEY, CROSSREF_API_KEY, CONTACT_EMAIL.
+- CORE provider rewritten: v3 /search/works only, 1s pacing, backoff on 429
+  (capped), returns [] on failure, no live "is_available" probes.
+- Removed live is_available() probes on every search and at startup (they doubled
+  requests to rate-limited APIs).
+- Removed the fake contact address support@ai-scholar.com; User-Agent only
+  includes mailto when CONTACT_EMAIL is set.
+- Semantic Scholar pacing 1.2s (key limit: 1 request/second).
+
+
+5. SECURITY / ROBUSTNESS
+------------------------
+- Login: "next" redirect only accepts same-site paths (open redirect fixed).
+- Production refuses to start with the default SECRET_KEY.
+- API 500 responses no longer leak exception text; errors are logged instead.
+- Loggers added to controllers, service factory, app factory, main.py.
+- passenger_wsgi.py uses app_factory.create_app().
+- load_user uses db.session.get.
+- The admin password was reset (login: admin / Scholar123 - change it).
+
+
+6. TESTS (tests/)
+-----------------
+- conftest.py, test_api.py, test_paper_service.py, test_ai_layer.py
+- Covers: login redirects, pages, validation, search/aggregate, dedupe, cache,
+  failover, OpenRouter errors, CORE rate limit.
+
+
+7. SETUP REQUIRED (.env)
+------------------------
+OPENROUTER_API_KEY, SEMANTIC_SCHOLAR_API_KEY, CORE_API_KEY, GOOGLE_API_KEY(2,3),
+CONTACT_EMAIL, SECRET_KEY (set a real one for production).
+
+
+8. KNOWN ISSUES / TODO
+----------------------
+- Semantic Scholar key returns 403 (may need time to activate).
+- Gemini keys 1 and 2 are invalid; free OpenRouter models are slow/rate-limited.
+- Not done yet: rate limiting on search endpoints, pinned requirements.txt,
+  root markdown cleanup, CI workflow, replacing remaining bare except blocks,
+  database_config.validate() bug (undefined cls.DEBUG).
+- API keys were shared in chat: rotate them.
+
+
+RESTRUCTURE (providers/services)
+- providers/http_base.py: shared HttpSearchProvider (retry/backoff, throttling, params->parse template). arXiv, CrossRef, CORE, OpenAlex, Semantic Scholar now only hold their own params and parsing.
+- AIService trimmed to delegate to PaperRankingService.rank_without_ai (removed duplicate rank helpers and dead summary/insight methods).
+- Semantic Scholar: key currently returns 403 (not a rate limit, which would be 429); key likely not activated yet.
