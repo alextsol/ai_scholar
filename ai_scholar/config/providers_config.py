@@ -21,10 +21,7 @@ class ProvidersConfig:
         OPENROUTER_MODELS = [
             m.strip() for m in os.getenv(
                 "OPENROUTER_MODELS",
-                "baidu/ernie-5.5-flash-preview:free,~recursive/flint-latest:free,"
-                "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free,google/gemma-4-31b-it:free,"
-                "google/gemma-4-26b-a4b-it:free,recursive/flint-v1.1:free,openrouter/free,"
-                "nvidia/nemotron-3-ultra-550b-a55b:free"
+                "baidu/ernie-5.5-flash-preview:free,~recursive/flint-latest:free"
             ).split(",") if m.strip()
         ]
         OPENROUTER_MODEL = OPENROUTER_MODELS[0]
