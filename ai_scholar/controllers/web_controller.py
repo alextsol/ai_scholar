@@ -134,6 +134,14 @@ class WebController:
                     # Add aggregation statistics if available
                     if hasattr(search_result, 'aggregation_stats') and search_result.aggregation_stats:
                         context['aggregation_stats'] = search_result.aggregation_stats
+                        agg = search_result.aggregation_stats
+                        silent = [n for n, s in (agg.get('providers_used') or {}).items()
+                                  if not s.get('raw_count')]
+                        if silent:
+                            flash('No results from: ' + ', '.join(silent)
+                                  + ' (possibly rate-limited or unavailable).', 'info')
+                        if agg.get('ai_fallback'):
+                            flash('AI ranking was unavailable, so results are ranked by citations.', 'info')
                 else:
                     flash('No results found for your query', 'info')
                     backend_used = selected_backend or 'Unknown'

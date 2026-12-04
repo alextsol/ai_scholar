@@ -14,7 +14,8 @@ class Paper:
     citations: Optional[int] = None
     source: Optional[str] = None
     published: Optional[str] = None
-    
+    doi: Optional[str] = None
+    venue: Optional[str] = None
     # AI-generated fields
     explanation: Optional[str] = None
     ai_relevance_score: Optional[int] = None
@@ -35,6 +36,8 @@ class Paper:
             "citations": self.citations,
             "source": self.source,
             "published": self.published,
+            "doi": self.doi,
+            "venue": self.venue,
             "explanation": self.explanation,
             "ai_relevance_score": self.ai_relevance_score,
             "final_relevance_score": self.final_relevance_score,
@@ -62,6 +65,8 @@ class Paper:
             citations=data.get('citations'),
             source=data.get('source'),
             published=data.get('published'),
+            doi=data.get('doi'),
+            venue=data.get('venue'),
             explanation=data.get('explanation'),
             ai_relevance_score=data.get('ai_relevance_score'),
             final_relevance_score=data.get('final_relevance_score'),

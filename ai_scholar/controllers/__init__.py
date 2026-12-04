@@ -4,6 +4,8 @@ from .search_controller import SearchController
 from .paper_controller import PaperController
 from .web_controller import WebController
 from .history_controller import HistoryController
+from .library_controller import LibraryController
+from .admin_controller import AdminController
 
 class ControllerRegistry:
     
@@ -29,6 +31,8 @@ class ControllerRegistry:
             self.controllers['web'] = WebController(search_service, paper_service)
         
         self.controllers['history'] = HistoryController()
+        self.controllers['library'] = LibraryController()
+        self.controllers['admin'] = AdminController()
         
         self._register_blueprints(app)
         

@@ -18,6 +18,7 @@ class User(UserMixin, db.Model):
     history_cleared_at = db.Column(db.DateTime)
     
     searches = db.relationship('SearchHistory', backref='user', lazy=True, cascade='all, delete-orphan')
+    saved_papers = db.relationship('SavedPaper', backref='user', lazy=True, cascade='all, delete-orphan')
     
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -41,6 +42,42 @@ class User(UserMixin, db.Model):
     
     def __repr__(self):
         return f'<User {self.username}>'
+
+class SavedPaper(db.Model):
+    """A paper a user bookmarked from the search results (their personal library)."""
+    __tablename__ = 'saved_papers'
+    __table_args__ = (db.UniqueConstraint('user_id', 'paper_key', name='uq_saved_user_paper'),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    paper_key = db.Column(db.String(500), nullable=False)
+    title = db.Column(db.String(1000), nullable=False)
+    authors = db.Column(db.Text)
+    year = db.Column(db.String(20))
+    venue = db.Column(db.String(500))
+    doi = db.Column(db.String(255))
+    url = db.Column(db.String(1000))
+    citations = db.Column(db.String(20))
+    source = db.Column(db.String(50))
+    abstract = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    FIELDS = ('title', 'authors', 'year', 'venue', 'doi', 'url', 'citations', 'source', 'abstract')
+
+    @staticmethod
+    def make_key(paper):
+        """Identify a paper by DOI, else URL, else lower-cased title."""
+        for field in ('doi', 'url', 'title'):
+            value = str(paper.get(field) or '').strip().lower()
+            if value and value not in ('#', 'n/a'):
+                return value[:500]
+        return ''
+
+    def to_dict(self):
+        data = {field: getattr(self, field) for field in self.FIELDS}
+        data['id'] = self.id
+        return data
+
 
 class SearchHistory(db.Model):
     __tablename__ = 'search_history'

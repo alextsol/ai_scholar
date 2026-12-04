@@ -62,7 +62,10 @@ class IndexPage {
         }
 
         // Show loading
-        window.aiScholar.showLoader('Searching academic papers...');
+        const loaderMessage = searchData.mode === 'aggregate' && searchData.ranking_mode === 'ai'
+            ? 'Searching 5 sources and ranking with AI - this can take up to a minute...'
+            : 'Searching academic papers...';
+        window.aiScholar.showLoader(loaderMessage);
 
         try {
             // Add to search history (localStorage for quick access)

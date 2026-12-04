@@ -102,3 +102,10 @@ RESTRUCTURE (providers/services)
 - providers/http_base.py: shared HttpSearchProvider (retry/backoff, throttling, params->parse template). arXiv, CrossRef, CORE, OpenAlex, Semantic Scholar now only hold their own params and parsing.
 - AIService trimmed to delegate to PaperRankingService.rank_without_ai (removed duplicate rank helpers and dead summary/insight methods).
 - Semantic Scholar: key currently returns 403 (not a rate limit, which would be 429); key likely not activated yet.
+
+== Features round ==
+- CSRF protection; library of saved papers; CSV/BibTeX export; loader fixes
+- Password reset by email (SMTP_*), admin stats page (ADMIN_USERNAMES)
+- Source/AI-fallback notices on search; RATELIMIT_STORAGE_URI; minimum password length 8
+- Cleanup: duplicate code removed, notes moved to docs/, README rewritten
+

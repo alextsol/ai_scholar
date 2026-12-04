@@ -68,6 +68,7 @@
                 <h3><i class="fas fa-search me-2"></i>Academic Paper Search</h3>
                 
                 <form id="searchForm" method="post" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <div class="search-input-group">
                         <div class="input-group">
                             <input type="text" 
@@ -241,6 +242,14 @@
                 </div>
             </div>
             <p>Found <strong>{{ papersCount }}</strong> academic papers matching your query</p>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Export results">
+                <button type="button" class="btn btn-outline-secondary export-results-btn" data-format="csv">
+                    <i class="fas fa-file-csv me-1"></i>Export CSV
+                </button>
+                <button type="button" class="btn btn-outline-secondary export-results-btn" data-format="bibtex">
+                    <i class="fas fa-file-alt me-1"></i>Export BibTeX
+                </button>
+            </div>
         </div>
 
         <div class="result-grid">
@@ -255,7 +264,7 @@
                 <div class="row">
                     {% for paper in result_group['papers'] %}
                     <div class="col-lg-6 mb-3">
-                        <div class="result-card shadow-hover">
+                        <div class="result-card shadow-hover" data-paper="{{ paper|tojson|forceescape }}">
                             <a href="{{ paper['url'] }}" target="_blank" rel="noopener" class="paper-title">
                                 {{ paper['title'] }}
                                 <i class="fas fa-external-link-alt ms-1" style="font-size: 0.8em;"></i>
@@ -292,6 +301,11 @@
                                 {{ paper['explanation'] }}
                             </div>
                             {% endif %}
+                            <div class="mt-2 text-end">
+                                <button type="button" class="btn btn-outline-primary btn-sm save-paper-btn">
+                                    <i class="far fa-bookmark me-1"></i>Save
+                                </button>
+                            </div>
                         </div>
                     </div>
                     {% endfor %}
@@ -305,5 +319,6 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{{ url_for('static', filename='js/library.js') }}"></script>
 <script src="{{ url_for('static', filename='js/index.js') }}"></script>
 {% endblock %}

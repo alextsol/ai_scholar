@@ -13,9 +13,17 @@
                     <a class="nav-link" href="{{ url_for('web_main.index') }}">
                         <i class="fas fa-home me-1"></i>Home
                     </a>
+                    <a class="nav-link" href="{{ url_for('library.library') }}">
+                        <i class="fas fa-bookmark me-1"></i>Library
+                    </a>
                     <a class="nav-link" href="{{ url_for('history.history') }}">
                         <i class="fas fa-history me-1"></i>History
                     </a>
+                    {% if current_user.username in config.get('ADMIN_USERNAMES', []) %}
+                    <a class="nav-link" href="{{ url_for('admin.dashboard') }}">
+                        <i class="fas fa-chart-bar me-1"></i>Admin
+                    </a>
+                    {% endif %}
                     <a class="nav-link" href="{{ url_for('auth.profile') }}">
                         <i class="fas fa-user me-1"></i>Profile
                     </a>

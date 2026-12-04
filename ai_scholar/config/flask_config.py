@@ -4,6 +4,9 @@ class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_RECORD_QUERIES = True
+    # e.g. redis://... to share rate-limit counters across workers; memory:// by default
+    RATELIMIT_STORAGE_URI = os.environ.get('RATELIMIT_STORAGE_URI', 'memory://')
+    ADMIN_USERNAMES = [u.strip() for u in os.environ.get('ADMIN_USERNAMES', '').split(',') if u.strip()]
 
 class DevelopmentConfig(Config):
     DEBUG = True

@@ -26,7 +26,11 @@ class WebHelpers:
                     'year': paper.get('year', 'Unknown year'),
                     'authors': paper.get('authors', 'No authors'),
                     'citations': citation_count,
-                    'url': paper.get('url', '#')
+                    'url': paper.get('url', '#'),
+                    'source': source,
+                    'doi': paper.get('doi') or '',
+                    'venue': paper.get('venue') or '',
+                    'abstract': paper.get('abstract') or '',
                 }
                 
                 if paper.get('explanation'):

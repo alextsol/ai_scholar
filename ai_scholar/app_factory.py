@@ -75,7 +75,8 @@ class ApplicationFactory:
         from .models import db
         db.init_app(app)
 
-        from .extensions import limiter
+        from .extensions import csrf, limiter
+        csrf.init_app(app)
         limiter.init_app(app)
         
         # Initialize login manager

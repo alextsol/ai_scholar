@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Admin - AI Scholar{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <h2 class="mb-4">Usage statistics</h2>
+    <div class="row mb-4">
+        <div class="col-md-4"><div class="card text-center p-3"><h3>{{ totals.users }}</h3>Users</div></div>
+        <div class="col-md-4"><div class="card text-center p-3"><h3>{{ totals.searches }}</h3>Searches</div></div>
+        <div class="col-md-4"><div class="card text-center p-3"><h3>{{ totals.saved }}</h3>Saved papers</div></div>
+    </div>
+    <div class="row">
+        <div class="col-md-4">
+            <h5>Searches per day (14 days)</h5>
+            <table class="table table-sm">
+                {% for day, n in per_day %}<tr><td>{{ day }}</td><td>{{ n }}</td></tr>
+                {% else %}<tr><td>No searches yet</td></tr>{% endfor %}
+            </table>
+        </div>
+        <div class="col-md-4">
+            <h5>Top queries</h5>
+            <table class="table table-sm">
+                {% for q, n in top_queries %}<tr><td>{{ q }}</td><td>{{ n }}</td></tr>
+                {% else %}<tr><td>No searches yet</td></tr>{% endfor %}
+            </table>
+        </div>
+        <div class="col-md-4">
+            <h5>Backend usage</h5>
+            <table class="table table-sm">
+                {% for b, n in backends %}<tr><td>{{ b }}</td><td>{{ n }}</td></tr>
+                {% else %}<tr><td>No searches yet</td></tr>{% endfor %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

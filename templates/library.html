@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}My Library - AI Scholar{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h3><i class="fas fa-bookmark me-2"></i>My Library
+            <span class="badge bg-secondary">{{ papers|length }}</span>
+        </h3>
+        {% if papers %}
+        <div class="btn-group btn-group-sm">
+            <a class="btn btn-outline-secondary" href="{{ url_for('library.library_export', fmt='csv') }}">
+                <i class="fas fa-file-csv me-1"></i>Export CSV
+            </a>
+            <a class="btn btn-outline-secondary" href="{{ url_for('library.library_export', fmt='bibtex') }}">
+                <i class="fas fa-file-alt me-1"></i>Export BibTeX
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    {% if papers %}
+        {% for paper in papers %}
+        <div class="card mb-3 saved-paper">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start gap-3">
+                    <div>
+                        {% if paper.url %}
+                        <a href="{{ paper.url }}" target="_blank" rel="noopener" class="fw-bold">{{ paper.title }}</a>
+                        {% else %}
+                        <span class="fw-bold">{{ paper.title }}</span>
+                        {% endif %}
+                        <div class="text-muted small mt-1">
+                            {% if paper.authors %}<span><i class="fas fa-users me-1"></i>{{ paper.authors }}</span>{% endif %}
+                            {% if paper.year %}<span class="ms-2"><i class="fas fa-calendar me-1"></i>{{ paper.year }}</span>{% endif %}
+                            {% if paper.source %}<span class="ms-2"><i class="fas fa-database me-1"></i>{{ paper.source }}</span>{% endif %}
+                            {% if paper.doi %}<span class="ms-2">DOI: {{ paper.doi }}</span>{% endif %}
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm delete-saved-btn"
+                            data-paper-id="{{ paper.id }}" title="Remove from library">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="text-center text-muted py-5">
+            <i class="far fa-bookmark fa-3x mb-3 opacity-50"></i>
+            <p>No saved papers yet. Use the <strong>Save</strong> button on a search result to add one.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/library.js') }}"></script>
+{% endblock %}

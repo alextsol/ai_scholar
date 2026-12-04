@@ -1,165 +1,86 @@
-from typing import List, Optional, Dict, Any
+from typing import Any, Dict, List
+
+from ..cache import get_cache_key, get_cached_result, cache_result, cleanup_expired_cache
 from ..interfaces.search_interface import ISearchProvider
+from ..models.paper import Paper
 from ..models.search_request import SearchRequest
 from ..models.search_result import SearchResult
-from ..models.paper import Paper
-from ..cache import get_cache_key, get_cached_result, cache_result, cleanup_expired_cache
-from ..enums import ProviderType
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
-import requests
-import time
-import random
 
-class SearchService:    
+import time
+
+
+class SearchService:
+    """Searches a single provider and returns the papers as a SearchResult."""
+
     def __init__(self, search_providers: Dict[str, ISearchProvider], default_backend: str = 'crossref'):
         self.search_providers = search_providers
         self.default_backend = default_backend
-    
+
     def search_papers(self, search_request: SearchRequest) -> SearchResult:
-        """
-        Search for papers using the specified or default provider
-        
-        Args:
-            search_request: SearchRequest object with search parameters
-            
-        Returns:
-            SearchResult with papers and metadata
-        """
         cleanup_expired_cache()
-        
-        backends = search_request.backends or [self.default_backend]
-        if not backends:
-            backends = [self.default_backend]
-        
-        # For now, use the first backend (can be enhanced later for multi-backend search)
-        #TODO what does this mean? 
-        backend = backends[0]
-        
+
+        backend = self._backend_for(search_request)
         if backend not in self.search_providers:
             raise ValueError(f"Unknown backend '{backend}' specified")
-        
+
         cache_key = get_cache_key(
-            search_request.query, 
-            search_request.limit, 
-            backend, 
-            search_request.min_year, 
-            search_request.max_year
+            search_request.query, search_request.limit, backend,
+            search_request.min_year, search_request.max_year
         )
-        
-        cached_result = get_cached_result(cache_key)
-        if cached_result is not None:
-            # Convert cached dictionary papers to Paper objects
-            cached_paper_objects = []
-            for paper_dict in cached_result:
-                if isinstance(paper_dict, dict):
-                    paper_obj = Paper(
-                        title=paper_dict.get('title', ''),
-                        authors=paper_dict.get('authors', ''),
-                        abstract=paper_dict.get('abstract', ''),
-                        year=paper_dict.get('year'),
-                        url=paper_dict.get('url', ''),
-                        citations=paper_dict.get('citations'),
-                        source=paper_dict.get('source', ''),
-                        published=paper_dict.get('published', '')
-                    )
-                    cached_paper_objects.append(paper_obj)
-            
-            return SearchResult(
-                papers=cached_paper_objects,
-                query=search_request.query,
-                total_found=len(cached_paper_objects),
-                processing_time=0.0,
-                ranking_mode=search_request.ranking_mode,
-                backends_used=[backend],
-                cache_hit=True
-            )
-        
-        start_time = time.time()
-        papers = self._search_with_retry(
-            backend, 
-            search_request.query, 
-            search_request.limit,
-            search_request.min_year,
-            search_request.max_year
-        )
-        search_time = time.time() - start_time
-        
-        if papers and not isinstance(papers, str):
+
+        cached = get_cached_result(cache_key)
+        if cached is not None:
+            return self._result(search_request, backend, cached, processing_time=0.0, cache_hit=True)
+
+        started = time.time()
+        # Providers handle their own retries and return [] when a source fails.
+        papers = self.search_providers[backend].search(
+            search_request.query, search_request.limit,
+            search_request.min_year, search_request.max_year
+        ) or []
+        elapsed = time.time() - started
+
+        if papers:
             cache_result(cache_key, papers)
-        
-        if isinstance(papers, str) and papers.startswith("Error:"):
-            raise RuntimeError(papers)
-        
-        if not papers:
-            papers = []
-        
-        paper_objects = []
-        for paper_dict in papers:
-            if isinstance(paper_dict, dict):
-                paper_obj = Paper(
-                    title=paper_dict.get('title', ''),
-                    authors=paper_dict.get('authors', ''),
-                    abstract=paper_dict.get('abstract', ''),
-                    year=paper_dict.get('year'),
-                    url=paper_dict.get('url', ''),
-                    citations=paper_dict.get('citations'),
-                    source=paper_dict.get('source', ''),
-                    published=paper_dict.get('published', '')
-                )
-                paper_objects.append(paper_obj)
-        
+
+        return self._result(search_request, backend, papers, processing_time=elapsed, cache_hit=False)
+
+    def _backend_for(self, search_request: SearchRequest) -> str:
+        """Only the first requested backend is used; multi-source search goes through PaperService."""
+        return (search_request.backends or [self.default_backend])[0]
+
+    @staticmethod
+    def _result(search_request: SearchRequest, backend: str, papers: List[Dict[str, Any]],
+                processing_time: float, cache_hit: bool) -> SearchResult:
+        paper_objects = [Paper.from_dict(p) for p in papers if isinstance(p, dict)]
         return SearchResult(
             papers=paper_objects,
             query=search_request.query,
             total_found=len(paper_objects),
-            processing_time=search_time,
+            processing_time=processing_time,
             ranking_mode=search_request.ranking_mode,
             backends_used=[backend],
-            cache_hit=False
+            cache_hit=cache_hit
         )
-    
-    @retry(
-        stop=stop_after_attempt(3),
-        wait=wait_exponential(multiplier=2, min=5, max=120),
-        retry=retry_if_exception_type((requests.exceptions.RequestException,)),
-        reraise=True
-    )
-    def _search_with_retry(self, backend: str, query: str, limit: int, 
-                          min_year: Optional[int] = None, max_year: Optional[int] = None) -> List[Dict[str, Any]]:
-        
-        if backend == ProviderType.SEMANTIC_SCHOLAR.value:
-            time.sleep(random.uniform(2, 5))
-        
-        provider = self.search_providers[backend]
-        return provider.search(query, limit, min_year, max_year)
-    
+
     def get_available_backends(self) -> List[str]:
-        return [name for name, provider in self.search_providers.items() 
+        return [name for name, provider in self.search_providers.items()
                 if provider.is_available()]
-    
+
     def validate_search_request(self, search_request: SearchRequest) -> bool:
         if not search_request.query or not search_request.query.strip():
             return False
-        
-        backends = search_request.backends or [self.default_backend]
-        if not backends:
-            backends = [self.default_backend]
-        
-        #TODO what does this mean? 
-        # For now, validate the first backend (can be enhanced later)
-        backend = backends[0]
+
+        backend = self._backend_for(search_request)
         if backend not in self.search_providers:
             return False
-        
-        backend = backend or self.default_backend
-        provider = self.search_providers[backend]
-        
-        return provider.validate_query(search_request.query)
-    
+
+        return self.search_providers[backend].validate_query(search_request.query)
+
     def get_provider_info(self, backend: str) -> Dict[str, Any]:
         if backend not in self.search_providers:
             return {}
-        
+
         provider = self.search_providers[backend]
         return {
             'name': provider.get_provider_name(),

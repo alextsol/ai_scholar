@@ -13,6 +13,21 @@ class LoginForm(FlaskForm):
     ])
     submit = SubmitField('Login')
 
+class ForgotPasswordForm(FlaskForm):
+    email = EmailField('Email', validators=[DataRequired(), Email()])
+    submit = SubmitField('Send reset link')
+
+class ResetPasswordForm(FlaskForm):
+    password = PasswordField('New password', validators=[
+        DataRequired(),
+        Length(min=8, message='Password must be at least 8 characters long')
+    ])
+    password2 = PasswordField('Confirm new password', validators=[
+        DataRequired(),
+        EqualTo('password', message='Passwords must match')
+    ])
+    submit = SubmitField('Reset password')
+
 class RegistrationForm(FlaskForm):
     username = StringField('Username', validators=[
         DataRequired(), 
@@ -24,7 +39,7 @@ class RegistrationForm(FlaskForm):
     ])
     password = PasswordField('Password', validators=[
         DataRequired(), 
-        Length(min=6, message='Password must be at least 6 characters long')
+        Length(min=8, message='Password must be at least 8 characters long')
     ])
     password2 = PasswordField('Confirm Password', validators=[
         DataRequired(), 

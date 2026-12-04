@@ -1,4 +1,22 @@
 /**
+ * Attach the CSRF token (from the page's meta tag) to every non-GET same-origin fetch.
+ */
+(function installCsrfFetch() {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (!meta) return;
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (method !== 'GET' && method !== 'HEAD') {
+            const headers = new Headers(init.headers || {});
+            if (!headers.has('X-CSRFToken')) headers.set('X-CSRFToken', meta.content);
+            init = { ...init, headers };
+        }
+        return originalFetch(input, init);
+    };
+})();
+
+/**
  * AIScholarBase - Core functionality for AI Scholar application
  * Provides dark mode, loading states, smooth scrolling, and UI utilities
  */
@@ -110,9 +128,12 @@ class AIScholarBase {
         this.loader = document.getElementById('loader-overlay');
         if (!this.loader) return;
 
-        // Auto-hide loader when page fully loads
+        // Auto-hide loader when page fully loads (also when restored via the back button)
         window.addEventListener('load', () => {
             this.hideLoader();
+        });
+        window.addEventListener('pageshow', (event) => {
+            if (event.persisted) this.hideLoader();
         });
     }
 
