@@ -4,7 +4,6 @@ from .search_controller import SearchController
 from .paper_controller import PaperController
 from .web_controller import WebController
 from .history_controller import HistoryController
-from .history_controller import HistoryController
 
 class ControllerRegistry:
     

@@ -4,11 +4,12 @@ from typing import Optional, Dict, Any, List
 from ...interfaces.ai_interface import IAIProvider
 from ...config.providers_config import ProvidersConfig
 from ...utils.ai_utils import parse_ai_response, is_quota_error
-from .prompts import RANKING_PROMPT_TEMPLATE
+from .ranking_mixin import AIRankingMixin
 
-class GeminiProvider(IAIProvider):
+
+class GeminiProvider(AIRankingMixin, IAIProvider):
     """Google Gemini AI provider implementation"""
-    
+
     def __init__(self, api_key: str, model_name: Optional[str] = None):
         self.api_key = api_key
         self.model_name = model_name or ProvidersConfig.AI.GEMINI_MODEL
@@ -17,24 +18,23 @@ class GeminiProvider(IAIProvider):
         self.batch_size = ProvidersConfig.AI.GOOGLE_BATCH_SIZE
         self.quota_exceeded = False
         self.last_error_time = None
-        
+
         genai.configure(api_key=self.api_key)
         self.model = genai.GenerativeModel(self.model_name)
-    
+
     def generate_content(self, prompt: str, operation_type: str = "general") -> Optional[str]:
-        """Generate content using Google Gemini with optimized settings"""
         try:
-            # Adjust parameters based on operation type
             if operation_type == "ranking":
-                # More deterministic for ranking consistency
                 temperature = 0.3
                 top_p = 0.9
-                max_tokens = min(4000, self.max_tokens)  # Ensure we have enough tokens for detailed ranking
+                max_tokens = min(4000, self.max_tokens)
             else:
                 temperature = self.temperature
                 top_p = ProvidersConfig.AI.TOP_P
                 max_tokens = self.max_tokens
-            
+
+            # configure() is process-global, so re-select this provider's key before each call
+            genai.configure(api_key=self.api_key)
             response = self.model.generate_content(
                 prompt,
                 generation_config=genai.types.GenerationConfig(
@@ -44,361 +44,42 @@ class GeminiProvider(IAIProvider):
                     top_k=ProvidersConfig.AI.TOP_K
                 )
             )
-            
+
             if response and hasattr(response, 'text') and response.text:
-                # Reset quota status on successful response
-                if self.quota_exceeded:
-                    self.quota_exceeded = False
-                    self.last_error_time = None
+                self.reset_quota_status()
                 return response.text.strip()
-            
+
             return None
-            
+
         except Exception as e:
             if is_quota_error(e):
                 self.quota_exceeded = True
                 self.last_error_time = time.time()
-            raise e
-    
-    def process_batch(self, prompt: str, batch_num: int, total_batches: int, operation_type: str) -> Optional[List[Dict[str, Any]]]:
-        """Process a batch of papers with Gemini"""
+            raise
+
+    def process_batch(self, prompt: str, batch_num: int, total_batches: int,
+                      operation_type: str) -> Optional[List[Dict[str, Any]]]:
         response_text = self.generate_content(prompt, f"{operation_type} batch")
-        
         if not response_text:
             return None
-        
         return parse_ai_response(response_text)
-    
+
     def get_provider_name(self) -> str:
-        """Return provider name"""
         return "google_gemini"
-    
+
     def is_available(self) -> bool:
-        """Check if provider is available"""
         if self.quota_exceeded and self.last_error_time:
-            # Check if cooldown period has passed
             cooldown_seconds = ProvidersConfig.AI.QUOTA_COOLDOWN_HOURS * 3600
             if time.time() - self.last_error_time > cooldown_seconds:
-                self.quota_exceeded = False
-                self.last_error_time = None
+                self.reset_quota_status()
                 return True
             return False
-        
         return not self.quota_exceeded
-    
+
     def get_optimal_batch_size(self, operation_type: str = "general") -> int:
-        """Get optimal batch size for this provider"""
         base_size = self.batch_size
         return base_size + 5 if operation_type == "description" else base_size
-    
+
     def reset_quota_status(self):
-        """Reset quota exceeded status"""
         self.quota_exceeded = False
         self.last_error_time = None
-    
-    #TODO check if need to be removed
-    def rank_papers(self, query: str, papers: List[Dict[str, Any]], limit: int = 10) -> List[Dict[str, Any]]:
-        """Rank papers using Gemini AI"""
-        if not papers:
-            return []
-        
-        # Prepare ranking prompt
-        ranking_prompt = self._build_ranking_prompt(query, papers, limit)
-        
-        response = self.generate_content(ranking_prompt, "ranking")
-        if not response:
-            return self._fallback_ranking(papers, limit)
-        
-        # Parse AI response and return ranked papers
-        return self._parse_ranking_response(response, papers, limit)
-    
-    def _build_ranking_prompt(self, query: str, papers: List[Dict[str, Any]], limit: int) -> str:
-        """Build enhanced prompt for intelligent paper ranking"""
-        papers_text = ""
-        for i, paper in enumerate(papers[:50]):  # Limit to avoid token overflow
-            abstract = (paper.get('abstract') or 'N/A')[:400] if paper.get('abstract') else 'N/A'
-            citations = paper.get('citations', 'N/A')
-            year = paper.get('year', 'N/A')
-            
-            papers_text += f"""
-Paper {i+1}:
-Title: {paper.get('title', 'N/A')}
-Authors: {paper.get('authors', 'N/A')}
-Year: {year}
-Citations: {citations}
-Source: {paper.get('source', 'N/A')}
-Abstract: {abstract}
----
-"""
-        
-        return RANKING_PROMPT_TEMPLATE.format(
-            query=query,
-            papers_text=papers_text,
-            limit=limit
-        )
-    
-    def _parse_ranking_response(self, response: str, papers: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
-        """Parse AI ranking response and return ranked papers with enhanced scoring"""
-        try:
-            import json
-            import re
-            
-            # Try to extract JSON from response
-            json_match = re.search(r'\[.*\]', response, re.DOTALL)
-            if json_match:
-                json_text = json_match.group()
-                ranking_data = json.loads(json_text)
-                
-                ranked_papers = []
-                found_titles = set()
-                
-                for rank_info in ranking_data[:limit]:
-                    title = rank_info.get('title', '')
-                    explanation = rank_info.get('explanation', '')
-                    relevance_score = rank_info.get('relevance_score', 0)
-                    
-                    # Find matching paper with improved matching
-                    best_match = None
-                    best_score = 0
-                    
-                    for paper in papers:
-                        paper_title = paper.get('title', '')
-                        if paper_title in found_titles:
-                            continue
-                            
-                        match_score = self._calculate_title_similarity(paper_title, title)
-                        if match_score > best_score and match_score > 0.7:  # Threshold for matching
-                            best_match = paper
-                            best_score = match_score
-                    
-                    if best_match:
-                        ranked_paper = best_match.copy()
-                        ranked_paper['explanation'] = explanation
-                        ranked_paper['ai_relevance_score'] = relevance_score
-                        ranked_paper['ranking_confidence'] = best_score
-                        ranked_papers.append(ranked_paper)
-                        found_titles.add(best_match.get('title', ''))
-                
-                # If we found good matches, return them
-                if len(ranked_papers) >= min(3, limit):  # Need at least 3 good matches or all requested
-                    return ranked_papers
-            
-        except json.JSONDecodeError as e:
-            # JSON parsing failed - could be malformed response
-            pass
-        except Exception as e:
-            # Other parsing errors
-            pass
-        
-        # Enhanced fallback: rank by a combination of factors
-        return self._fallback_ranking(papers, limit)
-    
-    def _calculate_title_similarity(self, title1: str, title2: str) -> float:
-        """Calculate similarity score between two titles (0-1)"""
-        if not title1 or not title2:
-            return 0.0
-        
-        title1_clean = title1.lower().strip()
-        title2_clean = title2.lower().strip()
-        
-        # Exact match
-        if title1_clean == title2_clean:
-            return 1.0
-        
-        # Substring match
-        if title1_clean in title2_clean or title2_clean in title1_clean:
-            return 0.9
-        
-        # Word overlap scoring
-        words1 = set(title1_clean.split())
-        words2 = set(title2_clean.split())
-        
-        # Remove common words that don't add meaning
-        common_words = {'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by'}
-        words1 = words1 - common_words
-        words2 = words2 - common_words
-        
-        if not words1 or not words2:
-            return 0.0
-        
-        intersection = len(words1.intersection(words2))
-        union = len(words1.union(words2))
-        
-        return intersection / union if union > 0 else 0.0
-    
-    def _fallback_ranking(self, papers: List[Dict[str, Any]], limit: int) -> List[Dict[str, Any]]:
-        """Intelligent fallback ranking when AI parsing fails - balanced for all sources"""
-        scored_papers = []
-        
-        for paper in papers:
-            score = 0
-            source = paper.get('source', '').lower()
-            
-            # Source-adaptive scoring strategy
-            is_arxiv = source == 'arxiv'
-            
-            if is_arxiv:
-                # For arXiv papers: Focus on recency, quality, and innovation potential
-                
-                # Recency score (0-40 points) - arXiv papers benefit more from being recent
-                year = paper.get('year')
-                if year and year != 'N/A':
-                    try:
-                        pub_year = int(year)
-                        current_year = 2024
-                        age = current_year - pub_year
-                        if age <= 2:
-                            score += 40  # Very recent arXiv papers
-                        elif age <= 5:
-                            score += 35 - (age * 5)
-                        elif age <= 10:
-                            score += 15
-                    except:
-                        pass
-                
-                # Quality indicators (0-35 points)
-                abstract = paper.get('abstract', '')
-                if abstract and abstract != 'N/A':
-                    if len(abstract) > 300:
-                        score += 35  # Comprehensive abstract
-                    elif len(abstract) > 150:
-                        score += 25
-                    elif len(abstract) > 75:
-                        score += 15
-                
-                # Innovation bonus for arXiv (0-25 points)
-                title = paper.get('title', '').lower()
-                innovation_keywords = ['novel', 'new', 'improved', 'efficient', 'optimal', 'advanced', 'sota', 'state-of-the-art']
-                innovation_score = sum(5 for keyword in innovation_keywords if keyword in title)
-                score += min(25, innovation_score)
-                
-            else:
-                # For published papers: Balance citations with recency and quality
-                
-                # Citation score (0-30 points) - reduced weight
-                citations = paper.get('citations', 0)
-                if citations and citations != 'N/A':
-                    try:
-                        cite_count = int(citations)
-                        score += min(30, cite_count / 15)  # Reduced citation weight
-                    except:
-                        pass
-                
-                # Recency score (0-25 points)
-                year = paper.get('year')
-                if year and year != 'N/A':
-                    try:
-                        pub_year = int(year)
-                        current_year = 2024
-                        age = current_year - pub_year
-                        if age <= 5:
-                            score += 25 - (age * 4)
-                        elif age <= 10:
-                            score += 10
-                    except:
-                        pass
-                
-                # Quality score (0-25 points)
-                abstract = paper.get('abstract', '')
-                if abstract and abstract != 'N/A':
-                    if len(abstract) > 200:
-                        score += 25
-                    elif len(abstract) > 100:
-                        score += 15
-                    elif len(abstract) > 50:
-                        score += 10
-                
-                # Venue quality bonus (0-20 points)
-                if source in ['semantic_scholar', 'crossref']:
-                    score += 20  # Established publication venues
-                elif source == 'openalex':
-                    score += 15
-                elif source == 'core':
-                    score += 10
-            
-            # Title relevance boost for all papers (0-10 points)
-            import random
-            score += random.uniform(0, 5)
-            
-            scored_papers.append((score, paper))
-        
-        # Sort by score and return top papers
-        scored_papers.sort(key=lambda x: x[0], reverse=True)
-        
-        fallback_papers = []
-        for i, (score, paper) in enumerate(scored_papers[:limit]):
-            paper_copy = paper.copy()
-            source = paper.get('source', '').lower()
-            
-            # Create source-aware explanations
-            explanation_parts = []
-            source = paper.get('source', '').lower()
-            is_arxiv = source == 'arxiv'
-            
-            if is_arxiv:
-                # ArXiv-specific explanation logic
-                year = paper.get('year')
-                if year and year >= 2022:
-                    explanation_parts.append("cutting-edge preprint with latest research developments")
-                elif year and year >= 2020:
-                    explanation_parts.append("recent preprint representing current research trends")
-                else:
-                    explanation_parts.append("preprint contributing to the research landscape")
-                
-                # Quality indicators for arXiv
-                abstract = paper.get('abstract', '')
-                if abstract and len(abstract) > 300:
-                    explanation_parts.append("comprehensive methodology and thorough experimental design")
-                elif abstract and len(abstract) > 150:
-                    explanation_parts.append("detailed technical approach")
-                else:
-                    explanation_parts.append("novel research contribution")
-                
-                explanation_parts.append("from arXiv preprint server showcasing innovation")
-                
-            else:
-                # Published paper explanation logic
-                citations = paper.get('citations', 0) or 0
-                if citations > 1000:
-                    explanation_parts.append(f"highly cited work ({citations:,} citations) with significant academic impact")
-                elif citations > 100:
-                    explanation_parts.append(f"well-cited research ({citations} citations) with established recognition")
-                elif citations > 10:
-                    explanation_parts.append(f"cited work ({citations} citations) with academic validation")
-                else:
-                    explanation_parts.append("emerging research with growing potential")
-                
-                # Add recency reasoning for published papers
-                year = paper.get('year')
-                if year and year >= 2022:
-                    explanation_parts.append("recent publication with current relevance")
-                elif year and year >= 2018:
-                    explanation_parts.append("relatively recent work")
-                elif year and year >= 2010:
-                    explanation_parts.append("established research")
-                else:
-                    explanation_parts.append("foundational work")
-                
-                # Add source credibility
-                if source in ['semantic_scholar', 'crossref']:
-                    explanation_parts.append("from established academic publication")
-                elif source == 'openalex':
-                    explanation_parts.append("from comprehensive scholarly database")
-                elif source == 'core':
-                    explanation_parts.append("from global research repository")
-            
-            # Combine into explanation (make it more balanced and informative)
-            if is_arxiv:
-                explanation = f"Ranked #{i+1} for innovation potential: {explanation_parts[0]}"
-            else:
-                explanation = f"Ranked #{i+1} by academic impact: {explanation_parts[0]}"
-            
-            if len(explanation_parts) > 1:
-                explanation += f", {explanation_parts[1]}"  # Add second most important aspect
-            explanation += f". Balanced relevance score: {score:.1f}/100."
-            
-            paper_copy['explanation'] = explanation
-            paper_copy['ai_relevance_score'] = int(score)
-            fallback_papers.append(paper_copy)
-        
-        return fallback_papers

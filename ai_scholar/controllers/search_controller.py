@@ -73,8 +73,9 @@ class SearchController:
                 'current_page': searches.page
             })
             
-        except Exception as e:
-            return jsonify({'error': f'Failed to get search history: {str(e)}'}), 500
+        except Exception:
+            logger.exception("Failed to get search history")
+            return jsonify({'error': 'Failed to get search history'}), 500
     
     @login_required
     def get_search_details(self, search_id: int):
@@ -89,8 +90,9 @@ class SearchController:
             
             return jsonify(search.to_dict())
             
-        except Exception as e:
-            return jsonify({'error': f'Failed to get search details: {str(e)}'}), 500
+        except Exception:
+            logger.exception("Failed to get search details")
+            return jsonify({'error': 'Failed to get search details'}), 500
     
     def _save_search_history(self, search_request: SearchRequest, search_result: SearchResult):
         try:
@@ -108,5 +110,6 @@ class SearchController:
             db.session.add(search_record)
             db.session.commit()
             
-        except Exception as e:
+        except Exception:
             db.session.rollback()
+            logger.exception("Failed to save search history")

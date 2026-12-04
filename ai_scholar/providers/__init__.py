@@ -14,6 +14,10 @@ from .openalex_provider import OpenAlexProvider
 # AI providers
 from .ai.gemini_provider import GeminiProvider
 from .ai.openrouter_provider import OpenRouterProvider
+from .ai.failover_provider import FailoverAIProvider
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ProviderRegistry:
     """Registry for managing all providers"""
@@ -21,6 +25,7 @@ class ProviderRegistry:
     def __init__(self):
         self.search_providers: Dict[str, ISearchProvider] = {}
         self.ai_providers: Dict[str, IAIProvider] = {}
+        self.failover_ai_provider: Optional[IAIProvider] = None
         self.cache_providers: Dict[str, ICacheProvider] = {}
         self.ranking_providers: Dict[str, IRankingProvider] = {}
         self._initialized = False
@@ -45,46 +50,41 @@ class ProviderRegistry:
         self._initialized = True
     
     def _init_search_providers(self, config: Any):
-        """Initialize search providers"""
+        """Initialize search providers; credentials come from ProvidersConfig.Search (.env)"""
+        from ..config.providers_config import ProvidersConfig
+        search = ProvidersConfig.Search
+
+        if not search.CONTACT_EMAIL:
+            logger.warning("CONTACT_EMAIL is not set: CrossRef and OpenAlex will use their slower shared pools")
+
         self.search_providers['arxiv'] = ArxivSearchProvider()
-        
-        semantic_api_key = getattr(config, 'SEMANTIC_SCHOLAR_API_KEY', None)
-        self.search_providers['semantic_scholar'] = SemanticScholarProvider(semantic_api_key)
-        
-        crossref_api_key = getattr(config, 'CROSSREF_API_KEY', None)
-        crossref_mailto = getattr(config, 'CROSSREF_MAILTO', None)
-        self.search_providers['crossref'] = CrossRefProvider(crossref_api_key, crossref_mailto)
-        
-        core_api_key = getattr(config, 'CORE_API_KEY', None)
-        self.search_providers['core'] = COREProvider(core_api_key)
-        
-        openalex_mailto = getattr(config, 'OPENALEX_MAILTO', 'support@ai-scholar.com')
-        self.search_providers['openalex'] = OpenAlexProvider(openalex_mailto)
+        self.search_providers['semantic_scholar'] = SemanticScholarProvider(search.SEMANTIC_SCHOLAR_API_KEY)
+        self.search_providers['crossref'] = CrossRefProvider(search.CROSSREF_API_KEY, search.CONTACT_EMAIL)
+        self.search_providers['core'] = COREProvider(search.CORE_API_KEY)
+        self.search_providers['openalex'] = OpenAlexProvider(search.CONTACT_EMAIL)
     
     def _init_ai_providers(self, config: Any):
-        """Initialize AI providers"""
+        """Initialize AI providers; OpenRouter free models come first, Gemini keys are the fallback"""
         from ..config import AIConfig
-        
-        google_api_keys = [key for key in AIConfig.GOOGLE_API_KEYS if key]
-        if google_api_keys:
-            for i, api_key in enumerate(google_api_keys):
-                provider_name = f'gemini_key_{i+1}'
-                try:
-                    self.ai_providers[provider_name] = GeminiProvider(
-                        api_key=api_key, 
-                        model_name=AIConfig.GEMINI_MODEL
-                    )
-                except Exception as e:
-                    pass
-        
+
+        ordered: List[IAIProvider] = []
+
         if AIConfig.OPENROUTER_API_KEY:
+            for model in AIConfig.OPENROUTER_MODELS:
+                provider = OpenRouterProvider(api_key=AIConfig.OPENROUTER_API_KEY, model_name=model)
+                self.ai_providers[provider.get_provider_name()] = provider
+                ordered.append(provider)
+
+        for i, api_key in enumerate(k for k in AIConfig.GOOGLE_API_KEYS if k):
             try:
-                self.ai_providers['openrouter'] = OpenRouterProvider(
-                    api_key=AIConfig.OPENROUTER_API_KEY,
-                    model_name=AIConfig.OPENROUTER_MODEL
-                )
-            except Exception as e:
-                pass
+                provider = GeminiProvider(api_key=api_key, model_name=AIConfig.GEMINI_MODEL)
+            except Exception:
+                logger.exception(f"Gemini key #{i + 1} could not be initialised")
+                continue
+            self.ai_providers[f'gemini_key_{i + 1}'] = provider
+            ordered.append(provider)
+
+        self.failover_ai_provider = FailoverAIProvider(ordered) if ordered else None
     
     def _init_cache_providers(self, config: Any):
         """Initialize cache providers"""
@@ -102,12 +102,8 @@ class ProviderRegistry:
         """Get an AI provider by name or the first available one"""
         if name:
             return self.ai_providers.get(name)
-        
-        for provider in self.ai_providers.values():
-            if provider.is_available():
-                return provider
-        
-        return None
+
+        return self.failover_ai_provider
     
     def get_all_search_providers(self) -> Dict[str, ISearchProvider]:
         """Get all search providers"""

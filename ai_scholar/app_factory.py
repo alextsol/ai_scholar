@@ -8,8 +8,10 @@ from typing import Optional, Dict, Any
 from .services.service_factory import service_factory
 from .controllers import controller_registry
 from .providers import provider_registry
-from .ai_bridge import ai_bridge
 from .config.settings import Settings
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ApplicationFactory:
     """Factory for creating and configuring the Flask application with new architecture"""
@@ -50,7 +52,6 @@ class ApplicationFactory:
         self._initialize_providers()
         self._initialize_services()
         self._initialize_controllers(app)
-        self._initialize_ai_bridge()
         
         self.app = app
         self._initialized = True
@@ -59,13 +60,16 @@ class ApplicationFactory:
 
     def _configure_flask_app(self, app: Flask, config_name: Optional[str]):
         """Configure Flask application"""
-        from config import config
+        from .config.flask_config import config
         from runtime import get_config_name
         
         if config_name is None:
             config_name = get_config_name()
         
         app.config.from_object(config[config_name])
+
+        if config_name == 'production' and app.config['SECRET_KEY'] == 'dev-secret-key-change-in-production':
+            raise RuntimeError("SECRET_KEY must be set to a secure value in production")
         
         # Initialize database
         from .models import db
@@ -83,7 +87,7 @@ class ApplicationFactory:
         
         @login_manager.user_loader
         def load_user(user_id):
-            return User.query.get(int(user_id))
+            return db.session.get(User, int(user_id))
         
         # Create database tables
         with app.app_context():
@@ -92,15 +96,10 @@ class ApplicationFactory:
     def _initialize_providers(self):
         """Initialize all providers"""
         provider_registry.initialize_providers(self.config)
-        
-        available_search = provider_registry.get_available_search_backends()
-        available_ai = provider_registry.get_available_ai_providers()
     
     def _initialize_services(self):
         """Initialize all services"""
         service_factory.initialize_services(self.config)
-        
-        services = list(service_factory.get_all_services().keys())
     
     def _initialize_controllers(self, app: Flask):
         """Initialize all controllers"""
@@ -121,13 +120,9 @@ class ApplicationFactory:
         try:
             from .endpoints.auth import auth_bp
             app.register_blueprint(auth_bp, url_prefix='/auth')
-        except ImportError as e:
-            pass
+        except ImportError:
+            logger.exception("Auth blueprint could not be loaded")
     
-    def _initialize_ai_bridge(self):
-        """Initialize AI bridge for backward compatibility"""
-        ai_bridge.initialize()
-
     def get_app(self) -> Optional[Flask]:
         """Get the Flask application instance"""
         return self.app

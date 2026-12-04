@@ -26,7 +26,10 @@ def login():
             
             flash('Logged in successfully!', 'success')
             next_page = request.args.get('next')
-            return redirect(next_page) if next_page else redirect(url_for('web_main.index'))
+            # Only allow same-site relative paths to prevent open redirects
+            if not next_page or not next_page.startswith('/') or next_page.startswith('//') or '\\' in next_page:
+                next_page = url_for('web_main.index')
+            return redirect(next_page)
         else:
             flash('Invalid username or password', 'error')
     

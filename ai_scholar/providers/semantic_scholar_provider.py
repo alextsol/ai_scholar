@@ -17,7 +17,7 @@ class SemanticScholarProvider(ISearchProvider):
         self.api_key = api_key
         self.base_url = "https://api.semanticscholar.org/graph/v1"
         self.search_url = f"{self.base_url}/paper/search"
-        self.rate_limit_delay = 1.0
+        self.rate_limit_delay = 1.2  # key allows 1 req/s
     
     def search(self, query: str, limit: int, min_year: Optional[int] = None, max_year: Optional[int] = None) -> List[Dict[str, Any]]:
         if not self.validate_query(query):
@@ -76,7 +76,7 @@ class SemanticScholarProvider(ISearchProvider):
     
     def _get_headers(self) -> Dict[str, str]:
         headers = {
-            'User-Agent': 'AI-Scholar/1.0 (mailto:support@ai-scholar.com)',
+            'User-Agent': 'AI-Scholar/1.0',
             'Content-Type': 'application/json'
         }
         

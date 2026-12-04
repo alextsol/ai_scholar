@@ -1,4 +1,5 @@
 from typing import List, Dict, Any
+from datetime import datetime
 from ..enums.search_modes import RankingMode
 from ..config.settings import Settings
 import logging
@@ -6,7 +7,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 class PaperRankingService:
-    CURRENT_YEAR = 2025
+    CURRENT_YEAR = datetime.now().year
     CITATION_NA_VALUE = 'N/A'
     UNKNOWN_YEAR_VALUE = 'Unknown year'
     

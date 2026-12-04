@@ -131,10 +131,6 @@ class SearchService:
             time.sleep(random.uniform(2, 5))
         
         provider = self.search_providers[backend]
-        
-        if not provider.is_available():
-            raise RuntimeError(f"Provider {backend} is not available")
-        
         return provider.search(query, limit, min_year, max_year)
     
     def get_available_backends(self) -> List[str]:

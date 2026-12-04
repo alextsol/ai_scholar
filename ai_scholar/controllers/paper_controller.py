@@ -5,6 +5,9 @@ from ..services.paper_service import PaperService
 from ..services.ai_service import AIService
 from ..models.search_result import SearchResult
 from ..models.database import db, SearchHistory
+import logging
+
+logger = logging.getLogger(__name__)
 
 class PaperController:
     
@@ -59,8 +62,9 @@ class PaperController:
                 'search_time': aggregated_result.processing_time
             })
             
-        except Exception as e:
-            return jsonify({'error': f'Aggregation failed: {str(e)}'}), 500
+        except Exception:
+            logger.exception("Aggregation failed")
+            return jsonify({'error': 'Aggregation failed. Please try again.'}), 500
     
     @login_required
     def rank_papers(self):
@@ -94,8 +98,9 @@ class PaperController:
                 'total_ranked': len(ranked_papers)
             })
             
-        except Exception as e:
-            return jsonify({'error': f'Ranking failed: {str(e)}'}), 500
+        except Exception:
+            logger.exception("Ranking failed")
+            return jsonify({'error': 'Ranking failed. Please try again.'}), 500
     
     @login_required
     def compare_papers(self):
@@ -121,8 +126,9 @@ class PaperController:
                 'criteria_used': comparison_criteria
             })
             
-        except Exception as e:
-            return jsonify({'error': f'Comparison failed: {str(e)}'}), 500
+        except Exception:
+            logger.exception("Comparison failed")
+            return jsonify({'error': 'Comparison failed. Please try again.'}), 500
     
     def _save_aggregation_history(self, query: str, limit: int, ai_result_limit: int, 
                                 ranking_mode: str, min_year: Optional[int], 
@@ -148,5 +154,6 @@ class PaperController:
             db.session.add(search_record)
             db.session.commit()
             
-        except Exception as e:
+        except Exception:
             db.session.rollback()
+            logger.exception("Failed to save aggregation history")

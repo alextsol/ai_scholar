@@ -12,13 +12,20 @@ class ProvidersConfig:
             os.getenv("GOOGLE_API_KEY2"),
             os.getenv("GOOGLE_API_KEY3")
         ]
-        GEMINI_MODEL = "models/gemini-2.5-flash-lite"
+        GEMINI_MODEL = "models/gemini-3.5-flash-lite"
         GOOGLE_MAX_TOKENS = 65536
         GOOGLE_BATCH_SIZE = 35
         
-        OPENROUTER_API_KEY = os.getenv("HORIZON_ALPHA_KEY")
-        OPENROUTER_MODEL = "openrouter/horizon-alpha"
-        OPENROUTER_MAX_TOKENS = 32768
+        OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY") or os.getenv("HORIZON_ALPHA_KEY")
+        # Comma-separated, tried in order; free models share tight rate limits so having several helps
+        OPENROUTER_MODELS = [
+            m.strip() for m in os.getenv(
+                "OPENROUTER_MODELS",
+                "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free"
+            ).split(",") if m.strip()
+        ]
+        OPENROUTER_MODEL = OPENROUTER_MODELS[0]
+        OPENROUTER_MAX_TOKENS = 4000
         OPENROUTER_BATCH_SIZE = 25
         
         TEMPERATURE = 0.3
@@ -34,6 +41,10 @@ class ProvidersConfig:
         
         CORE_API_URL = os.getenv("CORE_API_URL", "https://api.core.ac.uk/v3/search/works")
         CORE_API_KEY = os.getenv("CORE_API_KEY")
+        SEMANTIC_SCHOLAR_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY")
+        CROSSREF_API_KEY = os.getenv("CROSSREF_API_KEY")
+        # Identifies us to CrossRef/OpenAlex "polite pools" (higher, steadier rate limits)
+        CONTACT_EMAIL = os.getenv("CONTACT_EMAIL") or os.getenv("OPENALEX_MAILTO")
         
         OPENALEX_API_URL = os.getenv("OPENALEX_API_URL", "https://api.openalex.org/works")
         OPENALEX_MAILTO = os.getenv("OPENALEX_MAILTO", "support@ai-scholar.com")

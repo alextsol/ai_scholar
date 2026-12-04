@@ -5,6 +5,9 @@ from ..services.ai_service import AIService
 from ..providers import provider_registry
 from ..config.settings import Settings
 from ..enums import ProviderType
+import logging
+
+logger = logging.getLogger(__name__)
 
 class ServiceFactory:    
     def __init__(self):
@@ -54,7 +57,8 @@ class ServiceFactory:
                             max_year=max_year
                         )
                         return result if result else []
-                    except Exception as e:
+                    except Exception:
+                        logger.exception(f"Search provider {name} failed")
                         return []
                 return search_func
             

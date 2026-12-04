@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 class CrossRefProvider(ISearchProvider):    
     def __init__(self, api_key: Optional[str] = None, mailto: Optional[str] = None):
         self.api_key = api_key
-        self.mailto = mailto or "support@ai-scholar.com"
+        self.mailto = mailto
         self.base_url = "https://api.crossref.org/works"
         self.rate_limit_delay = 1.0  
     
@@ -68,7 +68,7 @@ class CrossRefProvider(ISearchProvider):
     
     def _get_headers(self) -> Dict[str, str]:
         headers = {
-            'User-Agent': f'AI-Scholar/1.0 (mailto:{self.mailto})',
+            'User-Agent': f'AI-Scholar/1.0 (mailto:{self.mailto})' if self.mailto else 'AI-Scholar/1.0',
             'Accept': 'application/json'
         }
         

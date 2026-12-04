@@ -12,7 +12,7 @@ class OpenAlexProvider(ISearchProvider):
     """OpenAlex search provider implementation"""
     
     def __init__(self, mailto: Optional[str] = None):
-        self.mailto = mailto or "support@ai-scholar.com"
+        self.mailto = mailto
         self.base_url = "https://api.openalex.org/works"
         self.rate_limit_delay = 1.0
         self.last_request_time = 0
@@ -144,7 +144,7 @@ class OpenAlexProvider(ISearchProvider):
     
     def _get_headers(self) -> Dict[str, str]:
         return {
-            'User-Agent': f'AI-Scholar/1.0 (mailto:{self.mailto})',
+            'User-Agent': f'AI-Scholar/1.0 (mailto:{self.mailto})' if self.mailto else 'AI-Scholar/1.0',
             'Accept': 'application/json'
         }
     

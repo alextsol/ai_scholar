@@ -1,6 +1,7 @@
 from typing import List, Dict, Any, Optional
 from .services.service_factory import ServiceFactory
 from .config import SearchConfig
+from .enums.search_modes import RankingMode
 
 class AIScholar:
     def __init__(self):
@@ -12,7 +13,7 @@ class AIScholar:
         query: str,
         limit: int = SearchConfig.DEFAULT_LIMIT,
         ai_result_limit: int = SearchConfig.DEFAULT_AI_RESULT_LIMIT,
-        ranking_mode: str = "ai_ranking",
+        ranking_mode: str = RankingMode.AI.value,
         min_year: Optional[int] = None,
         max_year: Optional[int] = None
     ) -> List[Dict[str, Any]]:
@@ -33,5 +34,5 @@ class AIScholar:
             query=query,
             limit=count * 2,
             ai_result_limit=count,
-            ranking_mode="ai_ranking"
+            ranking_mode=RankingMode.AI.value
         )[:count]
