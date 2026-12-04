@@ -15,7 +15,7 @@ Flask app for searching academic papers across arXiv, CrossRef, CORE, OpenAlex a
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
-copy .env.example .env   # then fill in values
+create .env   # see Configuration below
 python main.py
 ```
 Tests: `pip install -r requirements-dev.txt` then `python -m pytest tests -q`.
