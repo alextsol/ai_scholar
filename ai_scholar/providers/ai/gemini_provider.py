@@ -1,14 +1,16 @@
 import time
-import google.generativeai as genai
+import requests
 from typing import Optional, Dict, Any, List
 from ...interfaces.ai_interface import IAIProvider
 from ...config.providers_config import ProvidersConfig
 from ...utils.ai_utils import parse_ai_response
 from .ranking_mixin import AIRankingMixin
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
 
 class GeminiProvider(AIRankingMixin, IAIProvider):
-    """Google Gemini AI provider implementation"""
+    """Google Gemini AI provider implementation (REST API, no SDK)"""
 
     def __init__(self, api_key: str, model_name: Optional[str] = None):
         self.api_key = api_key
@@ -18,9 +20,6 @@ class GeminiProvider(AIRankingMixin, IAIProvider):
         self.batch_size = ProvidersConfig.AI.GOOGLE_BATCH_SIZE
         self.quota_exceeded = False
         self.last_error_time = None
-
-        genai.configure(api_key=self.api_key)
-        self.model = genai.GenerativeModel(self.model_name)
 
     def generate_content(self, prompt: str, operation_type: str = "general") -> Optional[str]:
         try:
@@ -33,22 +32,28 @@ class GeminiProvider(AIRankingMixin, IAIProvider):
                 top_p = ProvidersConfig.AI.TOP_P
                 max_tokens = self.max_tokens
 
-            # configure() is process-global, so re-select this provider's key before each call
-            genai.configure(api_key=self.api_key)
-            response = self.model.generate_content(
-                prompt,
-                generation_config=genai.types.GenerationConfig(
-                    temperature=temperature,
-                    max_output_tokens=max_tokens,
-                    top_p=top_p,
-                    top_k=ProvidersConfig.AI.TOP_K
-                )
+            response = requests.post(
+                GEMINI_URL.format(model=self.model_name.removeprefix("models/")),
+                headers={"x-goog-api-key": self.api_key},
+                json={
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": max_tokens,
+                        "topP": top_p,
+                        "topK": ProvidersConfig.AI.TOP_K,
+                    },
+                },
+                timeout=60,
             )
+            response.raise_for_status()
+            candidates = response.json().get("candidates") or []
+            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+            text = "".join(p.get("text", "") for p in parts).strip()
 
-            if response and hasattr(response, 'text') and response.text:
+            if text:
                 self.reset_quota_status()
-                return response.text.strip()
-
+                return text
             return None
 
         except Exception:
