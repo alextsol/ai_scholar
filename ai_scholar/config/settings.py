@@ -17,6 +17,7 @@ class Settings:
     
     # Aggregate search optimization settings
     MAX_PAPERS_FOR_AI = int(os.getenv("MAX_PAPERS_FOR_AI", "300"))  # Max papers to send to AI
+    SEARCH_CACHE_TTL_SECONDS = int(os.getenv("SEARCH_CACHE_TTL_SECONDS", "1800"))
     MAX_PER_PROVIDER = int(os.getenv("MAX_PER_PROVIDER", "100"))   # Max papers per provider
     MAX_PER_PROVIDER_AFTER_FILTER = int(os.getenv("MAX_PER_PROVIDER_AFTER_FILTER", "50"))  # After quality filtering
     PRE_FILTER_MIN_SCORE = float(os.getenv("PRE_FILTER_MIN_SCORE", "0.3"))  # Minimum quality score

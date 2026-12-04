@@ -61,3 +61,36 @@ def test_compare_papers():
     assert out["comparison_matrix"]["citations"]["highest"]["citations"] == 50
     assert out["comparison_matrix"]["year"]["newest"]["year"] == 2020
     assert "relevance" in out["comparison_matrix"]
+
+def test_duplicate_is_merged_by_doi_and_title_punctuation():
+    from ai_scholar.utils.paper_processing_utils import PaperProcessingUtils
+    papers = [
+        {"title": "Graph Networks: A Survey", "citations": 'N/A', "abstract": "", "doi": "10.1/abc"},
+        {"title": "graph networks - a survey", "citations": 40, "abstract": "has abstract", "doi": ""},
+        {"title": "Different title entirely", "citations": 1, "doi": "https://doi.org/10.1/ABC"},
+    ]
+    unique = PaperProcessingUtils.remove_duplicates(papers)
+    assert len(unique) == 1
+    assert unique[0]["citations"] == 40 and unique[0]["abstract"] == "has abstract"
+
+
+def test_repeat_search_is_served_from_cache_but_ai_fallback_is_not_cached():
+    calls = []
+
+    def counting(query, limit, min_year=None, max_year=None):
+        calls.append(1)
+        return [dict(p) for p in PAPERS_A]
+
+    svc = make_service({"crossref": counting})
+    svc.aggregate_and_rank_papers("deep learning", 10, 5, "citations")
+    svc.aggregate_and_rank_papers("Deep Learning ", 10, 5, "citations")
+    assert len(calls) == 1
+
+    class BrokenAI:
+        def rank_papers(self, *a, **k):
+            raise RuntimeError("down")
+
+    ai_svc = PaperService({"crossref": counting}, ai_provider=BrokenAI(), ranking_provider=None)
+    ai_svc.aggregate_and_rank_papers("deep learning", 10, 5, "ai")
+    ai_svc.aggregate_and_rank_papers("deep learning", 10, 5, "ai")
+    assert len(calls) == 3

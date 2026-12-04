@@ -10,7 +10,7 @@ from .ranking_mixin import AIRankingMixin
 logger = logging.getLogger(__name__)
 
 API_URL = "https://openrouter.ai/api/v1/chat/completions"
-REQUEST_TIMEOUT_SECONDS = 40
+REQUEST_TIMEOUT = (10, 30)  # (connect, read) seconds; free models can hang
 
 
 class OpenRouterProvider(AIRankingMixin, IAIProvider):
@@ -39,13 +39,17 @@ class OpenRouterProvider(AIRankingMixin, IAIProvider):
             "max_tokens": self.max_tokens
         }
 
-        response = requests.post(API_URL, headers=headers, json=data, timeout=REQUEST_TIMEOUT_SECONDS)
+        try:
+            response = requests.post(API_URL, headers=headers, json=data, timeout=REQUEST_TIMEOUT)
+        except requests.exceptions.RequestException:
+            self._start_cooldown()
+            raise
 
         if response.status_code == 429:
-            self.quota_exceeded = True
-            self.last_error_time = time.time()
+            self._start_cooldown()
             raise RuntimeError(f"OpenRouter rate limit exceeded for {self.model_name}")
         if response.status_code != 200:
+            self._start_cooldown()
             raise RuntimeError(f"OpenRouter HTTP {response.status_code} for {self.model_name}: {response.text[:200]}")
 
         choices = response.json().get("choices") or []
@@ -66,7 +70,7 @@ class OpenRouterProvider(AIRankingMixin, IAIProvider):
 
     def is_available(self) -> bool:
         if self.quota_exceeded and self.last_error_time:
-            cooldown_seconds = ProvidersConfig.AI.QUOTA_COOLDOWN_HOURS * 3600
+            cooldown_seconds = ProvidersConfig.AI.OPENROUTER_COOLDOWN_SECONDS
             if time.time() - self.last_error_time > cooldown_seconds:
                 self.reset_quota_status()
                 return True
@@ -76,6 +80,10 @@ class OpenRouterProvider(AIRankingMixin, IAIProvider):
     def get_optimal_batch_size(self, operation_type: str = "general") -> int:
         base_size = self.batch_size
         return base_size + 5 if operation_type == "description" else base_size
+
+    def _start_cooldown(self):
+        self.quota_exceeded = True
+        self.last_error_time = time.time()
 
     def reset_quota_status(self):
         self.quota_exceeded = False

@@ -3,7 +3,7 @@ import google.generativeai as genai
 from typing import Optional, Dict, Any, List
 from ...interfaces.ai_interface import IAIProvider
 from ...config.providers_config import ProvidersConfig
-from ...utils.ai_utils import parse_ai_response, is_quota_error
+from ...utils.ai_utils import parse_ai_response
 from .ranking_mixin import AIRankingMixin
 
 
@@ -51,10 +51,10 @@ class GeminiProvider(AIRankingMixin, IAIProvider):
 
             return None
 
-        except Exception as e:
-            if is_quota_error(e):
-                self.quota_exceeded = True
-                self.last_error_time = time.time()
+        except Exception:
+            # Any failure (bad key, retired model, quota) pauses this key so searches don't keep retrying it
+            self.quota_exceeded = True
+            self.last_error_time = time.time()
             raise
 
     def process_batch(self, prompt: str, batch_num: int, total_batches: int,

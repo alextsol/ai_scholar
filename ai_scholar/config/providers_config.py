@@ -21,12 +21,17 @@ class ProvidersConfig:
         OPENROUTER_MODELS = [
             m.strip() for m in os.getenv(
                 "OPENROUTER_MODELS",
-                "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,nvidia/nemotron-3.5-super-vl:free"
+                "google/gemma-4-31b-it:free,openrouter/free,google/gemma-4-26b-a4b-it:free,"
+                "baidu/ernie-5.5-flash-preview:free,nvidia/nemotron-3-ultra-550b-a55b:free,"
+                "recursive/flint-v1.1:free,particle-ai/particle-1:free,nvidia/nemotron-3.5-super-vl:free"
             ).split(",") if m.strip()
         ]
         OPENROUTER_MODEL = OPENROUTER_MODELS[0]
         OPENROUTER_MAX_TOKENS = 4000
         OPENROUTER_BATCH_SIZE = 25
+        # Free-tier limits are per-minute, so a short cooldown is enough
+        OPENROUTER_COOLDOWN_SECONDS = 120
+        AI_TOTAL_TIMEOUT_SECONDS = 60
         
         TEMPERATURE = 0.3
         TOP_P = 0.95

@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any, Dict, List, Optional
 
 from ...interfaces.ai_interface import IAIProvider
@@ -10,14 +11,19 @@ logger = logging.getLogger(__name__)
 class FailoverAIProvider(IAIProvider):
     """Tries each wrapped provider in order, skipping ones that are unavailable or failing."""
 
-    def __init__(self, providers: List[IAIProvider]):
+    def __init__(self, providers: List[IAIProvider], total_timeout: float = 60):
         if not providers:
             raise ValueError("FailoverAIProvider needs at least one provider")
         self.providers = providers
+        self.total_timeout = total_timeout
 
     def _first_success(self, method: str, *args, **kwargs):
         last_error: Optional[Exception] = None
+        deadline = time.monotonic() + self.total_timeout
         for provider in self.providers:
+            if time.monotonic() > deadline:
+                logger.warning(f"AI failover time budget exhausted before {provider.get_provider_name()}")
+                break
             if not provider.is_available():
                 continue
             try:

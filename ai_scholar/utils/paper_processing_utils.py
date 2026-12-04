@@ -1,4 +1,5 @@
 from typing import List, Dict, Any, Optional, Set
+import re
 from ..enums.providers import ProviderType
 from ..config.settings import Settings
 import logging
@@ -47,16 +48,41 @@ class PaperProcessingUtils:
     
     @staticmethod
     def remove_duplicates(papers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-        seen = set()
-        unique = []
-        
+        """Dedupe by DOI or normalised title; a duplicate fills gaps in the kept paper and lends it a higher citation count."""
+        by_key: Dict[str, Dict[str, Any]] = {}
+        unique: List[Dict[str, Any]] = []
+
         for paper in papers:
-            title = paper.get('title', '').lower().strip()
-            if title and title not in seen:
-                seen.add(title)
+            title_key = re.sub(r'[^a-z0-9]+', ' ', str(paper.get('title') or '').lower()).strip()
+            if not title_key:
+                continue
+            doi = re.sub(r'^https?://(dx\.)?doi\.org/', '', str(paper.get('doi') or '').lower().strip())
+            keys = [f"t:{title_key}"] + ([f"d:{doi}"] if doi else [])
+
+            kept = next((by_key[k] for k in keys if k in by_key), None)
+            if kept is None:
                 unique.append(paper)
-        
+                kept = paper
+            else:
+                PaperProcessingUtils._merge_duplicate(kept, paper)
+            for k in keys:
+                by_key.setdefault(k, kept)
+
         return unique
+
+    @staticmethod
+    def _merge_duplicate(kept: Dict[str, Any], other: Dict[str, Any]) -> None:
+        def count(value) -> int:
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return 0
+
+        if count(other.get('citations')) > count(kept.get('citations')):
+            kept['citations'] = other['citations']
+        for field in ('abstract', 'doi', 'url'):
+            if not kept.get(field) and other.get(field):
+                kept[field] = other[field]
     
     @staticmethod
     def pre_filter_papers(papers: List[Dict[str, Any]], query: str, provider: str) -> List[Dict[str, Any]]:

@@ -9,6 +9,7 @@ from ..enums.providers import ProviderType
 from ..enums.search_modes import RankingMode
 from .paper_ranking_service import PaperRankingService
 from ..utils.paper_processing_utils import PaperProcessingUtils
+from ..utils.ttl_cache import TTLCache
 import time
 import logging
 
@@ -40,10 +41,28 @@ class PaperService:
         self.search_providers = search_providers
         self.ai_provider = ai_provider
         self.ranking_provider = ranking_provider
+        self.cache = TTLCache(Settings.SEARCH_CACHE_TTL_SECONDS)
 
     def aggregate_and_rank_papers(self, query: str, limit: int, ai_result_limit: int,
                                   ranking_mode: str, min_year: Optional[int] = None,
                                   max_year: Optional[int] = None) -> SearchResult:
+        cache_key = (query.strip().lower(), limit, ai_result_limit, ranking_mode, min_year, max_year,
+                     tuple(sorted(self.search_providers)))
+        cached = self.cache.get(cache_key)
+        if cached is not None:
+            logger.info(f"Cache hit for '{query}' ({ranking_mode})")
+            return cached
+
+        result = self._aggregate_and_rank(query, limit, ai_result_limit, ranking_mode, min_year, max_year)
+        stats = result.aggregation_stats or {}
+        # Don't cache empty results or AI fallbacks, so the next try can do better
+        if result.papers and not stats.get('ai_fallback'):
+            self.cache.set(cache_key, result)
+        return result
+
+    def _aggregate_and_rank(self, query: str, limit: int, ai_result_limit: int,
+                            ranking_mode: str, min_year: Optional[int] = None,
+                            max_year: Optional[int] = None) -> SearchResult:
         start_time = time.time()
 
         stats = {
@@ -175,6 +194,7 @@ class PaperService:
                 return ranked
             except Exception as e:
                 logger.warning(f"AI ranking failed, falling back to citations: {e}")
+                stats['ai_fallback'] = True
                 return PaperRankingService.rank_by_citations(papers, limit)
         if ranking_mode == RankingMode.CITATIONS.value:
             return PaperRankingService.rank_by_citations(papers, limit)

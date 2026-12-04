@@ -64,16 +64,17 @@ class ProviderRegistry:
         self.search_providers['openalex'] = OpenAlexProvider(search.CONTACT_EMAIL)
     
     def _init_ai_providers(self, config: Any):
-        """Initialize AI providers; OpenRouter free models come first, Gemini keys are the fallback"""
+        """Initialize AI providers; Gemini keys are tried first (fast), free OpenRouter models are the fallback"""
         from ..config import AIConfig
 
-        ordered: List[IAIProvider] = []
+        gemini: List[IAIProvider] = []
+        openrouter: List[IAIProvider] = []
 
         if AIConfig.OPENROUTER_API_KEY:
             for model in AIConfig.OPENROUTER_MODELS:
                 provider = OpenRouterProvider(api_key=AIConfig.OPENROUTER_API_KEY, model_name=model)
                 self.ai_providers[provider.get_provider_name()] = provider
-                ordered.append(provider)
+                openrouter.append(provider)
 
         for i, api_key in enumerate(k for k in AIConfig.GOOGLE_API_KEYS if k):
             try:
@@ -82,9 +83,11 @@ class ProviderRegistry:
                 logger.exception(f"Gemini key #{i + 1} could not be initialised")
                 continue
             self.ai_providers[f'gemini_key_{i + 1}'] = provider
-            ordered.append(provider)
+            gemini.append(provider)
 
-        self.failover_ai_provider = FailoverAIProvider(ordered) if ordered else None
+        ordered = gemini + openrouter
+        from ..config.providers_config import ProvidersConfig
+        self.failover_ai_provider = FailoverAIProvider(ordered, ProvidersConfig.AI.AI_TOTAL_TIMEOUT_SECONDS) if ordered else None
     
     def _init_cache_providers(self, config: Any):
         """Initialize cache providers"""
